@@ -39,6 +39,15 @@ const candidateSubscriptionSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    // 18% GST split — price = base (excl. GST), totalPaid = price + gstAmount
+    gstAmount: {
+      type: Number,
+      default: 0,
+    },
+    totalPaid: {
+      type: Number,
+      default: 0,
+    },
     status: {
       type: String,
       enum: ["Hold", "Active", "Expired"],

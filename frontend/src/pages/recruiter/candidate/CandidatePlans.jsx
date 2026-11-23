@@ -13,6 +13,7 @@ import { updateCandidateCredits } from "@/redux/companySlice";
 import { useNavigate } from "react-router-dom";
 import { REVENUE_API_END_POINT } from "../../../utils/ApiEndPoint";
 import { Helmet } from "react-helmet-async";
+import { withGst, formatInr } from "@/utils/gst";
 
 function CandidatePlans() {
   // Define available plans for purchasing candidate credits
@@ -127,7 +128,7 @@ function CandidatePlans() {
         amount,
         currency,
         name: "GreatHire",
-        description: plan?.name,
+        description: `${plan?.name} (base + 18% GST)`,
 
         order_id: orderId,
         handler: async (response) => {
@@ -244,6 +245,9 @@ function CandidatePlans() {
                           <span className="text-sm font-normal text-gray-500 ml-1">
                             /mo
                           </span>
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          + 18% GST · ₹{formatInr(withGst(plan.price))} total
                         </p>
                       </div>
                       <div className={`p-2.5 rounded-xl bg-${plan.color}-50`}>

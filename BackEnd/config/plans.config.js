@@ -1,6 +1,20 @@
 // Server-Authoritative Plans Catalog
 // Single source of truth for pricing and entitlements
 
+// 18% GST is charged on top of every plan base price at checkout (server-enforced)
+export const GST_RATE = 0.18;
+
+/**
+ * Splits a base plan price into base + 18% GST + total payable.
+ * Amounts are in rupees, rounded to 2 decimals (paise-safe for Razorpay).
+ */
+export const withGst = (basePrice) => {
+  const base = Math.round(Number(basePrice || 0) * 100) / 100;
+  const gstAmount = Math.round(base * GST_RATE * 100) / 100;
+  const totalPayable = Math.round((base + gstAmount) * 100) / 100;
+  return { base, gstAmount, totalPayable };
+};
+
 export const RECRUITER_JOB_PLANS = {
   "enterprise-monthly": {
     id: "enterprise-monthly",

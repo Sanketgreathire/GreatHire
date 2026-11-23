@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { subscriptionPlans } from "./RecruiterPlans";
+import { formatInr } from "@/utils/gst";
 
 // Icons
 import {
@@ -221,8 +222,13 @@ const CurrentPlans = () => {
                       </div>
                       <span className="text-sm text-gray-800 dark:text-gray-200 font-semibold">Price:</span>
                     </div>
-                    <span className="font-bold text-blue-500 dark:text-gray-100 text-sm">
+                    <span className="font-bold text-blue-500 dark:text-gray-100 text-sm text-right">
                       ₹{jobPlan?.price || 0}
+                      {jobPlan?.totalPaid > 0 && jobPlan.totalPaid > jobPlan.price && (
+                        <span className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 font-semibold">
+                          + 18% GST · ₹{formatInr(jobPlan.totalPaid)} paid
+                        </span>
+                      )}
                     </span>
                   </div>
 

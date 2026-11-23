@@ -107,6 +107,15 @@ const jobSubscriptionSchema = new mongoose.Schema(
       default: null,
     },
     price: Number,
+    // 18% GST split — price = base (excl. GST), totalPaid = price + gstAmount
+    gstAmount: {
+      type: Number,
+      default: 0,
+    },
+    totalPaid: {
+      type: Number,
+      default: 0,
+    },
     company: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",

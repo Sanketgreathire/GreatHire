@@ -2,7 +2,7 @@ import Razorpay from "razorpay";
 import { JobSubscription } from "../models/jobSubscription.model.js";
 import { CandidateSubscription } from "../models/candidateSubscription.model.js";
 import { isUserAssociated, isUserAssociatedForPlan } from "./company.controller.js";
-import { findJobPlan, findCandidatePlan } from "../config/plans.config.js";
+import { findJobPlan, findCandidatePlan, withGst } from "../config/plans.config.js";
 
 // ✅ Razorpay instance
 if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
@@ -90,15 +90,18 @@ export const createOrderForJobPlan = async (req, res) => {
       }
     }
 
+    // 💰 Add 18% GST on top of the base price (server-computed — tamper-proof)
+    const { gstAmount, totalPayable } = withGst(finalPrice);
+
     // 🧹 Remove old Hold/Expired subscriptions (keep Active — it will be expired on payment success)
     await JobSubscription.deleteMany({
       company: companyId,
       status: { $in: ["Hold", "Expired"] },
     });
 
-    // 💳 Create Razorpay order with server-enforced price
+    // 💳 Create Razorpay order with server-enforced price (base + 18% GST)
     const order = await razorpayInstance.orders.create({
-      amount: Math.round(finalPrice * 100), // convert to paise
+      amount: Math.round(totalPayable * 100), // convert to paise
       currency: "INR",
       receipt: `jobplan_${Date.now()}`,
     });
@@ -110,7 +113,9 @@ export const createOrderForJobPlan = async (req, res) => {
       creditedForCandidates: finalCreditsForCandidates,
       aiSourcingCredits: finalAiSourcingCredits,
       teamUserLimit: finalTeamUserLimit,
-      price: finalPrice,                                 // ✅ Server-verified price
+      price: finalPrice,                                 // ✅ Server-verified base price (excl. GST)
+      gstAmount,                                         // 18% GST charged on top
+      totalPaid: totalPayable,                           // ✅ Base price + GST = amount charged
       razorpayOrderId: order.id,                         // ✅ REQUIRED
       company: companyId,
       status: "Hold",
@@ -125,6 +130,9 @@ export const createOrderForJobPlan = async (req, res) => {
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
+      basePrice: finalPrice,
+      gstAmount,
+      totalPayable,
     });
   } catch (error) {
     console.error("Error creating job plan order:", error);
@@ -176,8 +184,11 @@ export const createOrderForCandidatePlan = async (req, res) => {
       }
     }
 
+    // 💰 Add 18% GST on top of the base price (server-computed — tamper-proof)
+    const { gstAmount, totalPayable } = withGst(finalPrice);
+
     const order = await razorpayInstance.orders.create({
-      amount: Math.round(finalPrice * 100),
+      amount: Math.round(totalPayable * 100),
       currency: "INR",
       receipt: `candidateplan_${Date.now()}`,
     });
@@ -185,7 +196,9 @@ export const createOrderForCandidatePlan = async (req, res) => {
     await CandidateSubscription.create({
       planName: finalPlanName,
       creditedForCandidates: finalCredits,
-      price: finalPrice,
+      price: finalPrice, // ✅ Server-verified base price (excl. GST)
+      gstAmount,         // 18% GST charged on top
+      totalPaid: totalPayable, // ✅ Base price + GST = amount charged
       razorpayOrderId: order.id,
       company: companyId,
       status: "Hold",
@@ -197,6 +210,9 @@ export const createOrderForCandidatePlan = async (req, res) => {
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
+      basePrice: finalPrice,
+      gstAmount,
+      totalPayable,
     });
   } catch (error) {
     console.error("Error creating candidate plan order:", error);

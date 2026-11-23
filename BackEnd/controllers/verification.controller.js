@@ -431,7 +431,9 @@ export const verifyPaymentForJobPlans = async (req, res) => {
       return res.status(500).json({ success: false, message: "Unable to verify payment with payment gateway" });
     }
 
-    const expectedAmountInPaise = Math.round(Number(existingSubscription.price) * 100);
+    // New orders store the all-in total (base + 18% GST); pre-GST records stored the all-in price
+    const expectedTotal = Number(existingSubscription.totalPaid) || Number(existingSubscription.price);
+    const expectedAmountInPaise = Math.round(expectedTotal * 100);
 
     if (
       !razorpayPayment ||
@@ -439,10 +441,10 @@ export const verifyPaymentForJobPlans = async (req, res) => {
       razorpayPayment.order_id !== razorpay_order_id ||
       razorpayPayment.amount < expectedAmountInPaise
     ) {
-      console.error(`🚨 PAYMENT AMOUNT TAMPERING DETECTED! Expected: ₹${existingSubscription.price} (${expectedAmountInPaise} paise), Received: ₹${(razorpayPayment?.amount || 0) / 100} (${razorpayPayment?.amount || 0} paise). Status: ${razorpayPayment?.status}`);
+      console.error(`🚨 PAYMENT AMOUNT TAMPERING DETECTED! Expected: ₹${expectedTotal} (${expectedAmountInPaise} paise), Received: ₹${(razorpayPayment?.amount || 0) / 100} (${razorpayPayment?.amount || 0} paise). Status: ${razorpayPayment?.status}`);
       return res.status(400).json({
         success: false,
-        message: `Payment validation failed: Amount paid (₹${(razorpayPayment?.amount || 0) / 100}) does not match required plan price (₹${existingSubscription.price}).`,
+        message: `Payment validation failed: Amount paid (₹${(razorpayPayment?.amount || 0) / 100}) does not match required plan price (₹${expectedTotal}).`,
       });
     }
 
@@ -458,7 +460,7 @@ export const verifyPaymentForJobPlans = async (req, res) => {
         status: "Active", // Activate the plan after payment is validated
       },
       { new: true }
-    ).select("credits expiryDate planName price status purchaseDate creditedForJobs creditedForCandidates aiSourcingCredits teamUserLimit");
+    ).select("credits expiryDate planName price gstAmount totalPaid status purchaseDate creditedForJobs creditedForCandidates aiSourcingCredits teamUserLimit");
 
     // Expire the previous active plan (if any) before activating the new one
     await JobSubscription.updateOne(
@@ -610,7 +612,9 @@ export const verifyPaymentForCandidatePlans = async (req, res) => {
       return res.status(500).json({ success: false, message: "Unable to verify payment with payment gateway" });
     }
 
-    const expectedAmountInPaise = Math.round(Number(existingSubscription.price) * 100);
+    // New orders store the all-in total (base + 18% GST); pre-GST records stored the all-in price
+    const expectedTotal = Number(existingSubscription.totalPaid) || Number(existingSubscription.price);
+    const expectedAmountInPaise = Math.round(expectedTotal * 100);
 
     if (
       !razorpayPayment ||
@@ -618,7 +622,7 @@ export const verifyPaymentForCandidatePlans = async (req, res) => {
       razorpayPayment.order_id !== razorpay_order_id ||
       razorpayPayment.amount < expectedAmountInPaise
     ) {
-      console.error(`🚨 PAYMENT AMOUNT TAMPERING DETECTED! Expected: ₹${existingSubscription.price}, Received: ₹${(razorpayPayment?.amount || 0) / 100}`);
+      console.error(`🚨 PAYMENT AMOUNT TAMPERING DETECTED! Expected: ₹${expectedTotal}, Received: ₹${(razorpayPayment?.amount || 0) / 100}`);
       return res.status(400).json({
         success: false,
         message: `Payment validation failed: Amount paid does not match candidate plan price.`,
@@ -637,7 +641,7 @@ export const verifyPaymentForCandidatePlans = async (req, res) => {
         status: "Active",
       },
       { new: true }
-    ).select("creditBoost expiryDate planName price status purchaseDate");
+    ).select("creditBoost expiryDate planName price gstAmount totalPaid status purchaseDate");
 
     await CandidateSubscription.deleteOne({
       company: companyId,

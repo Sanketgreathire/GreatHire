@@ -216,6 +216,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
+import { withGst, formatInr } from "@/utils/gst";
 
 /* ================= PLAN BADGE (AFTER PAYMENT ONLY) ================= */
 const PlanBadge = ({ planId, user }) => {
@@ -437,6 +438,11 @@ const RecruiterPlansHome = () => {
                       <span className="text-[10px] text-gray-500 block mt-1">
                         {plan.billing}
                       </span>
+                      {plan.price > 0 && (
+                        <span className="text-[10px] text-gray-500 block mt-0.5">
+                          + 18% GST · ₹{formatInr(withGst(plan.price))} total
+                        </span>
+                      )}
                     </div>
 
                     <p className="text-[11px] font-medium text-gray-600">

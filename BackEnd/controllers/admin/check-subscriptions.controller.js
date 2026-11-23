@@ -12,6 +12,8 @@ export const checkJobSubscriptions = async (req, res) => {
       company: sub.company?.companyName || "N/A",
       planName: sub.planName,
       price: sub.price,
+      gstAmount: sub.gstAmount || 0,
+      totalPaid: sub.totalPaid || sub.price,
       date: sub.createdAt,
       status: sub.status,
     }));

@@ -21,6 +21,7 @@ import { razorpay_key_id } from "@/utils/RazorpayCredentials";
 import { addJobPlan } from "@/redux/jobPlanSlice";
 import { addCompany } from "@/redux/companySlice";
 import { updateUserPlan } from "@/redux/authSlice";
+import { withGst, formatInr } from "@/utils/gst";
 
 /* ================= COLOR MAPS (module-level, never recreated) ================= */
 const BORDER_COLOR = {
@@ -361,6 +362,7 @@ function RecruiterPlans() {
         amount: res.data.amount,
         currency: res.data.currency,
         name: "GreatHire",
+        description: `${plan.title} (base + 18% GST)`,
         order_id: res.data.orderId,
         handler: async (response) => {
           try {
@@ -605,7 +607,10 @@ function RecruiterPlans() {
                         ) : typeof plan.price === "number" ? (
                           <div>
                             <span className="text-3xl font-bold">₹{plan.price.toLocaleString()}</span>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">/ {plan.billing}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">/ {plan.billing} · + 18% GST</p>
+                            <p className="text-xs font-semibold text-gray-700 dark:text-gray-200 mt-0.5">
+                              Total payable: ₹{formatInr(withGst(plan.price))}
+                            </p>
                           </div>
                         ) : (
                           <div>

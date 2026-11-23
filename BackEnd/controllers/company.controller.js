@@ -856,7 +856,7 @@ export const getCurrentPlan = async (req, res) => {
       company: companyId,
       status: "Active",
     }).sort({ purchaseDate: -1 })
-      .select("jobBoost expiryDate planName price status purchaseDate creditedForJobs creditedForCandidates")
+      .select("jobBoost expiryDate planName price gstAmount totalPaid status purchaseDate creditedForJobs creditedForCandidates")
       .lean();
 
     res.status(200).json({

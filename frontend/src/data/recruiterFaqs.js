@@ -22,7 +22,7 @@ export const recruiterFaqs = [
   {
     question: "Will I receive a GST invoice for my payment?",
     answer:
-      "Yes. A GST-compliant invoice is generated for every successful payment and is available for download from your account dashboard.",
+      "Yes. All plan prices are exclusive of GST — 18% GST is added at checkout so you pay the total amount shown before payment. A GST-compliant invoice covering the base price and GST is generated for every successful payment and is available for download from your account dashboard.",
   },
   {
     question: "What payment methods are supported on GreatHire?",
