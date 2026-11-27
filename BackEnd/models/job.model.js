@@ -59,7 +59,7 @@ const jobSchema = new mongoose.Schema(
         type: String,
         required: true,
       },
-      workPlaceFlexibility:{
+      workPlaceFlexibility: {
         type: String,
         required: true,
       },
@@ -86,7 +86,7 @@ const jobSchema = new mongoose.Schema(
         required: false,
         default: "",
       },
-      anyAmount:{
+      anyAmount: {
         type: String,
         required: true,
       },
@@ -99,7 +99,7 @@ const jobSchema = new mongoose.Schema(
         enum: ["pending", "active", "rejected"],
         default: "pending",
       },
-    }, 
+    },
     saveJob: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     hiddenJob: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     application: [
@@ -108,6 +108,12 @@ const jobSchema = new mongoose.Schema(
         ref: "Application",
       },
     ],
+    googleSheetsSubmissionId: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
     created_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Recruiter",
