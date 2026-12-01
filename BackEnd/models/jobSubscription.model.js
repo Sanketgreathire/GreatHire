@@ -89,6 +89,7 @@
 
 import mongoose from "mongoose";
 import { starterUnlimitedJobsUntilDate } from "../utils/starterPlan.js";
+import { CustomPlanSubscription } from "./customPlanSubscription.model.js";
 
 const jobSubscriptionSchema = new mongoose.Schema(
   {
@@ -166,7 +167,22 @@ jobSubscriptionSchema.methods.checkValidity = async function () {
 
     const company = await mongoose.model("Company").findById(this.company);
     if (company) {
-      console.log(`  ✅ Resetting company ${company.companyName} to free plan`);
+  // Protect an active Custom Plan from regular subscription expiry
+  const activeCustomPlan = await CustomPlanSubscription.findOne({
+    company: company._id,
+    status: "Active",
+    expiryDate: { $gt: now },
+  });
+
+  if (activeCustomPlan) {
+    console.log(
+      `  Custom Plan is active for ${company.companyName}. Skipping FREE plan reset.`
+    );
+  } else {
+    console.log(`  ✅ Resetting company ${company.companyName} to free plan`);
+
+      
+       
       // Reset to free plan credits after paid plan expires
       company.creditedForJobs = 1000;
       company.creditedForCandidates = 5;
@@ -185,6 +201,7 @@ jobSubscriptionSchema.methods.checkValidity = async function () {
       
       await company.save();
     }
+  }
     return true;
   }
   return false;

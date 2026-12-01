@@ -96,7 +96,7 @@ const CurrentPlans = () => {
       return ["Plan details are loading. Please refresh if this persists."];
     }
     return matchedPlan.features
-      .filter((f) => typeof f === "string" || !f.excluded)  
+      .filter((f) => typeof f === "string" || !f.excluded)
       .map((f) => (typeof f === "string" ? f : f.text));
   }, [matchedPlan]);
 
@@ -288,15 +288,24 @@ const CurrentPlans = () => {
 
               {/* Renew Button */}
               {isAdmin && (
-                  <div className="mt-4">
+                <div className="mt-4 space-y-3">
                   <Button
                     onClick={() => navigate("/packages")}
                     className="w-full border-2 border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-500 
-                    bg-transparent hover:bg-blue-500 hover:text-white dark:hover:bg-blue-900/30 font-semibold 
-                    py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+      bg-transparent hover:bg-blue-500 hover:text-white dark:hover:bg-blue-900/30 font-semibold 
+      py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                   >
-                    <LuRefreshCw className="font-semibold text-lg " />
+                    <LuRefreshCw className="font-semibold text-lg" />
                     Renew Plan
+                  </Button>
+
+                  <Button
+                    onClick={() => navigate("/recruiter/dashboard/custom-plan-request")}
+                    className="w-full border-2 border-green-600 text-green-600 dark:text-green-400 dark:border-green-500 
+      bg-transparent hover:bg-green-500 hover:text-white dark:hover:bg-green-900/30 font-semibold 
+      py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+                  >
+                    Request Custom Plan
                   </Button>
                 </div>
               )}

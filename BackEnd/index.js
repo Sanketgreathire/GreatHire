@@ -87,6 +87,9 @@ import recruiterChatRoute from "./routes/recruiterChat.route.js";
 import blogRoute from "./routes/blog.route.js";
 import blogAdminRoute from "./routes/admin/blogAdmin.route.js";
 
+import customPlanRequestRoute from "./routes/customPlanRequest.route.js";
+import invoiceSettingsRoute from "./routes/admin/invoiceSettings.route.js";
+
 // ================= MODELS =================
 import Blog from "./models/blog.model.js";
 
@@ -271,6 +274,9 @@ app.use("/api/v1/calendar", calendarRoute);
 app.use("/api/v1/blogs", blogRoute);
 
 app.use("/resumes", express.static(path.join(__dirname, "public/resumes")));
+
+app.use("/api/v1/custom-plan-requests", customPlanRequestRoute);
+app.use("/api/v1/admin/invoice-settings", invoiceSettingsRoute);
 
 // ================= FRONTEND =================
 app.use(

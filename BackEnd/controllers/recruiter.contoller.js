@@ -28,6 +28,8 @@ import { findModelByEmail, normalizeAccountEmail } from "../utils/accountEmail.j
 import { clearAuthTokenCookie, setAuthTokenCookie } from "../utils/authCookie.js";
 import { sendWhatsAppRecruiterWelcome } from "../utils/whatsapp.js";
 
+import { CustomPlanSubscription } from "../models/customPlanSubscription.model.js";
+
 // recruiter registration controller
 export const register = async (req, res) => {
   try {
@@ -105,7 +107,7 @@ export const register = async (req, res) => {
 
     // ✅ Send welcome notification for new recruiter registration
 
-     if (newUser.whatsappOptIn) {
+    if (newUser.whatsappOptIn) {
       sendWhatsAppRecruiterWelcome(newUser);
     }
 
@@ -197,11 +199,11 @@ export const googleLogin = async (req, res) => {
 
       // cookies strict used...
       return setAuthTokenCookie(res.status(200), token).json({
-      message: `Welcome back ${user.fullname}`,
-      user,
-      success: true,
-      token,
-    });
+        message: `Welcome back ${user.fullname}`,
+        user,
+        success: true,
+        token,
+      });
     }
 
     // If user doesn't exist, create a new one
@@ -406,19 +408,29 @@ export const addRecruiterToCompany = async (req, res) => {
     if (!Array.isArray(company.userId)) {
       company.userId = [];
     }
+
     const planType = company.plan || "FREE";
-    // ENTERPRISE companies have a duration-specific cap (3/6/12 team users
-    // for the 3-month/6-month/1-year plans) purchased alongside the plan —
-    // see verification.controller.js. Other plans use the flat table.
-    const userLimit =
-      planType === "ENTERPRISE" && company.teamUserLimit
-        ? company.teamUserLimit
-        : USER_LIMITS[planType] ?? 1;
+
+    // Check active Custom Plan
+    const customPlanSubscription = await CustomPlanSubscription.findOne({
+      company: company._id,
+      status: "Active",
+      expiryDate: { $gt: new Date() },
+    }).sort({ activatedAt: -1 });
+
+    const hasActiveCustomPlan = Boolean(customPlanSubscription);
+
+    const userLimit = hasActiveCustomPlan
+  ? (customPlanSubscription.teamUserLimit ?? 1)
+  : planType === "ENTERPRISE" && company.teamUserLimit
+    ? company.teamUserLimit
+    : USER_LIMITS[planType] ?? 1;
+
     const currentUserCount = company.userId.length;
     if (userLimit !== Infinity && currentUserCount >= userLimit) {
       return res.status(400).json({
         success: false,
-        message: `Your ${planType} plan allows a maximum of ${userLimit} user${userLimit > 1 ? "s" : ""}. Please upgrade your plan to add more recruiters.`,
+        message: `Your ${hasActiveCustomPlan ? "Custom" : planType} plan allows a maximum of ${userLimit} user${userLimit > 1 ? "s" : ""}. Please upgrade your plan to add more recruiters.`,
       });
     }
 

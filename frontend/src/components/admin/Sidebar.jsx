@@ -2,7 +2,14 @@ import { useEffect, useState, useCallback, memo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { AiOutlineDashboard, AiOutlineSetting } from "react-icons/ai";
 import { FaUsers, FaBriefcase, FaChartBar, FaUser, FaBars, FaTimes, FaUserFriends, FaNewspaper } from "react-icons/fa";
-import { FaUserTie, FaGraduationCap, FaBookOpen, FaRobot, FaHeadset } from "react-icons/fa6";
+import {
+  FaUserTie,
+  FaGraduationCap,
+  FaBookOpen,
+  FaRobot,
+  FaHeadset,
+  FaFileInvoiceDollar,
+} from "react-icons/fa6";
 import { PiBuildingOfficeDuotone } from "react-icons/pi";
 import { useSelector, useDispatch } from "react-redux";
 import {
@@ -13,6 +20,7 @@ import {
   fetchUserStats,
 } from "@/redux/admin/statsSlice";
 import PropTypes from "prop-types";
+
 const navItems = [
   { name: "Dashboard", path: "/admin/dashboard", icon: AiOutlineDashboard },
   { name: "Job Seekers", path: "/admin/users", icon: FaUsers },
@@ -25,9 +33,20 @@ const navItems = [
   { name: "Campus", path: "/admin/campus-dashboard", icon: FaGraduationCap },
   { name: "Courses", path: "/admin/courses", icon: FaBookOpen },
   { name: "Blogs", path: "/admin/blogs", icon: FaNewspaper },
+  {
+    name: "Custom Plan Requests",
+    path: "/admin/custom-plan-requests",
+    icon: FaFileInvoiceDollar,
+  },
+  {
+    name: "Invoice Settings",
+    path: "/admin/invoice-settings",
+    icon: FaFileInvoiceDollar,
+  },
   { name: "Reports", path: "/admin/reports", icon: FaChartBar },
   { name: "Settings", path: "/admin/settings", icon: AiOutlineSetting },
 ];
+
 
 const NavItem = memo(({ item, onClick }) => (
   <li>
@@ -118,7 +137,7 @@ const Sidebar = memo(() => {
         />
       )}
 
-       
+
       {/* Sidebar */}
       <aside
         aria-label="Admin navigation"
@@ -162,36 +181,36 @@ const Sidebar = memo(() => {
 
         {/* BOTTOM: profile — always at the very bottom */}
         <div className="shrink-0   border-gray-200 dark:border-gray-700 p-3">
-  <NavLink
-    to={user ? "/admin/profile" : "/admin/login"}
-    className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 dark:bg-gray-700/50
+          <NavLink
+            to={user ? "/admin/profile" : "/admin/login"}
+            className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 dark:bg-gray-700/50
      hover:bg-blue-100 dark:hover:bg-gray-700 border border-blue-100 dark:border-gray-600 
      transition-colors duration-150 "
-  >
-    {user ? (
-      <>
-        <img
-          src={profilePhoto}
-          alt={user.fullname || "Admin"}
-          className="h-10 w-10 rounded-full object-cover shrink-0 ring-2 ring-white dark:ring-gray-600"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate leading-tight">
-            {user.fullname}
-          </p>
-          <p className="text-xs text-blue-700 dark:text-blue-300 truncate capitalize font-medium">
-            {user.role}
-          </p>
+          >
+            {user ? (
+              <>
+                <img
+                  src={profilePhoto}
+                  alt={user.fullname || "Admin"}
+                  className="h-10 w-10 rounded-full object-cover shrink-0 ring-2 ring-white dark:ring-gray-600"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate leading-tight">
+                    {user.fullname}
+                  </p>
+                  <p className="text-xs text-blue-700 dark:text-blue-300 truncate capitalize font-medium">
+                    {user.role}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <FaUser size={20} aria-hidden="true" className="text-blue-700 dark:text-blue-400 shrink-0" />
+                <span className="text-sm text-gray-900 dark:text-gray-100">Login</span>
+              </>
+            )}
+          </NavLink>
         </div>
-      </>
-    ) : (
-      <>
-        <FaUser size={20} aria-hidden="true" className="text-blue-700 dark:text-blue-400 shrink-0" />
-        <span className="text-sm text-gray-900 dark:text-gray-100">Login</span>
-      </>
-    )}
-  </NavLink>
-</div>
       </aside>
     </>
   );

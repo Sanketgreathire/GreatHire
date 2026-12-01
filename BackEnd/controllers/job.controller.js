@@ -1,5 +1,5 @@
 import { Job } from "../models/job.model.js";
-import  {Application } from "../models/application.model.js";
+import { Application } from "../models/application.model.js";
 import { Company } from "../models/company.model.js";
 import { JobSubscription } from "../models/jobSubscription.model.js";
 import { isUserAssociated } from "./company.controller.js";
@@ -26,6 +26,7 @@ import {
   getEnrichedCandidateProfile,
 } from "../services/screeningEngine.js";
 
+import { CustomPlanSubscription } from "../models/customPlanSubscription.model.js";
 
 export const screenApplicationAfterCreate = async (application, user, job) => {
   try {
@@ -34,7 +35,7 @@ export const screenApplicationAfterCreate = async (application, user, job) => {
       application.resume || user.profile?.resume || ""
     );
     const screeningResult = screenCandidate(candidateProfile, job);
-    
+
     // ✅ NEW LOGIC: 
     // 75+ = Auto-Shortlist
     // 30-74 = Pending (Review manually)
@@ -121,11 +122,11 @@ ${skillsHtml}
 
 // Plan limits configuration
 const PLAN_LIMITS = {
-  FREE:       { jobsPerMonth: 1,         resumeCredits: 30 },
-  STANDARD:   { jobsPerMonth: 5,         resumeCredits: 500 },
-  PREMIUM:    { jobsPerMonth: 10,        resumeCredits: 1500 },
-  PRO:        { jobsPerMonth: 25,        resumeCredits: 5000 },
-  ENTERPRISE: { jobsPerMonth: Infinity,  resumeCredits: Infinity },
+  FREE: { jobsPerMonth: 1, resumeCredits: 30 },
+  STANDARD: { jobsPerMonth: 5, resumeCredits: 500 },
+  PREMIUM: { jobsPerMonth: 10, resumeCredits: 1500 },
+  PRO: { jobsPerMonth: 25, resumeCredits: 5000 },
+  ENTERPRISE: { jobsPerMonth: Infinity, resumeCredits: Infinity },
 };
 
 // Free job posts for paid plans (monthly)
@@ -135,9 +136,9 @@ const PAID_PLAN_FREE_JOBS = 2;
 export const postJob = [
   // check("title").notEmpty().withMessage("Title is required"),
   check("title")
-  .trim()
-  .notEmpty()
-  .withMessage("Title is required"),
+    .trim()
+    .notEmpty()
+    .withMessage("Title is required"),
 
   check("details").notEmpty().withMessage("Details are required"),
   check("experience").notEmpty().withMessage("Experience is required"),
@@ -146,27 +147,27 @@ export const postJob = [
   check("location").notEmpty().withMessage("Location is required"),
   // check("numberOfOpening").notEmpty().withMessage("Number of openings is required"),
   check("numberOfOpening")
-  .notEmpty()
-  .withMessage("Number of openings is required")
-  .isInt({ min: 1 })
-  .withMessage("Number of openings must be at least 1"),
+    .notEmpty()
+    .withMessage("Number of openings is required")
+    .isInt({ min: 1 })
+    .withMessage("Number of openings must be at least 1"),
 
   check("duration").notEmpty().withMessage("Duration is required"),
   check("respondTime")
-  .notEmpty()
-  .withMessage("Response time is required"),
+    .notEmpty()
+    .withMessage("Response time is required"),
 
-check("workPlaceFlexibility")
-  .notEmpty()
-  .withMessage("Workplace flexibility is required"),
+  check("workPlaceFlexibility")
+    .notEmpty()
+    .withMessage("Workplace flexibility is required"),
   check("shift").notEmpty().withMessage("Shift is required"),
   check("anyAmount").notEmpty().withMessage("Please specify if applicants need to pay"),
   // check("companyId").notEmpty().withMessage("Company ID is required"),
-check("companyId")
-  .notEmpty()
-  .withMessage("Company ID is required")
-  .isMongoId()
-  .withMessage("Invalid company ID"),
+  check("companyId")
+    .notEmpty()
+    .withMessage("Company ID is required")
+    .isMongoId()
+    .withMessage("Invalid company ID"),
 
   async (req, res) => {
     try {
@@ -206,6 +207,15 @@ check("companyId")
         company.maxJobPosts = null;
       }
 
+      // Check active Custom Plan subscription
+      const customPlanSubscription = await CustomPlanSubscription.findOne({
+        company: companyId,
+        status: "Active",
+        expiryDate: { $gt: new Date() },
+      }).sort({ activatedAt: -1 });
+
+      const hasActiveCustomPlan = Boolean(customPlanSubscription);
+
       // 3-day trial unlocks Enterprise-level job posting limits (never AI Sourcing).
       const companyPlan = isTrialLive(company) ? "ENTERPRISE" : (company.plan || "FREE");
       const isVerified = company.isActive;
@@ -213,9 +223,12 @@ check("companyId")
 
       // --- Unified pre-verification check (applies to ALL plans) ---
       // Count how many jobs have been posted so far (use the correct counter per plan)
-      const jobsPostedSoFar = companyPlan === "FREE"
-        ? company.freeJobsPosted
-        : (company.planJobsPostedThisMonth || 0) + (company.paidPlanFreeJobsPosted || 0);
+      const jobsPostedSoFar = hasActiveCustomPlan
+        ? (company.planJobsPostedThisMonth || 0)
+        : companyPlan === "FREE"
+          ? (company.freeJobsPosted || 0)
+          : (company.planJobsPostedThisMonth || 0) +
+          (company.paidPlanFreeJobsPosted || 0);
 
       // Check if there are any pending jobs (first job waiting for verification)
       const pendingJobs = await Job.countDocuments({
@@ -245,20 +258,66 @@ check("companyId")
       // --- Plan-specific limits (only reached after verification) ---
       console.log("Remaining before post:", recruiter?.remainingJobPosts);
 
-      // ── Layer 0: Referral bonus slots (bypass all limits) ──
+      let usedReferralBonusSlot = false;
+
+      // Layer 0: Referral bonus slots bypass all limits
+      // Layer 0: Referral bonus slots bypass all limits
       if (recruiter && recruiter.remainingJobPosts > 0) {
+        usedReferralBonusSlot = true;
         recruiter.remainingJobPosts -= 1;
         await recruiter.save();
-} else if (
-        !(starterUnlimitedJobs && (company.maxJobPosts === 0 || company.maxJobPosts === null)) &&
+      }
+
+      // Layer 1: Active Custom Plan
+      else if (hasActiveCustomPlan) {
+        const customMaxJobPosts = customPlanSubscription.maxJobPosts;
+
+        const now = new Date();
+        const monthStart = company.planMonthStart
+          ? new Date(company.planMonthStart)
+          : null;
+
+        const isSameMonth =
+          monthStart &&
+          monthStart.getMonth() === now.getMonth() &&
+          monthStart.getFullYear() === now.getFullYear();
+
+        if (!isSameMonth) {
+          await Company.findByIdAndUpdate(companyId, {
+            planJobsPostedThisMonth: 0,
+            planMonthStart: now,
+          });
+
+          company.planJobsPostedThisMonth = 0;
+          company.planMonthStart = now;
+        }
+
+        // null/undefined means unlimited; 0 means no job posts
+        if (
+          customMaxJobPosts !== null &&
+          customMaxJobPosts !== undefined &&
+          company.planJobsPostedThisMonth >= customMaxJobPosts
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: `Your Custom Plan allows ${customMaxJobPosts} job posts. You have used your available limit.`,
+            redirectTo: "/recruiter/dashboard/home",
+          });
+        }
+      }
+
+      // Layer 2: Existing regular plan limits
+      else if (
+        !(starterUnlimitedJobs &&
+          (company.maxJobPosts === 0 || company.maxJobPosts === null)) &&
         company.maxJobPosts !== null &&
         company.maxJobPosts !== undefined
       ) {
-        // Admin-set maxJobPosts
         const used =
           companyPlan === "FREE"
             ? company.freeJobsPosted || 0
             : company.planJobsPostedThisMonth || 0;
+
         if (used >= company.maxJobPosts) {
           return res.status(400).json({
             success: false,
@@ -266,32 +325,40 @@ check("companyId")
             redirectTo: "/recruiter/dashboard/home",
           });
         }
-          } else if (companyPlan === "FREE" && !starterUnlimitedJobs) {
-        // FREE plan after the starter unlimited window
-        if (
-          company.freeJobsPosted >=
-          PLAN_LIMITS.FREE.jobsPerMonth
-        ) {
+      } else if (companyPlan === "FREE" && !starterUnlimitedJobs) {
+        if ((company.freeJobsPosted || 0) >= PLAN_LIMITS.FREE.jobsPerMonth) {
           return res.status(400).json({
             success: false,
             message: "You have used your 1 free monthly job post. Please upgrade your plan to post more jobs.",
             redirectTo: "/recruiter/dashboard/upgrade-plans",
           });
         }
-             } else if (companyPlan !== "FREE") {
-        // Paid plan
+      } else if (companyPlan !== "FREE") {
         const now = new Date();
-        const monthStart = company.planMonthStart ? new Date(company.planMonthStart) : null;
-        const isPaidSameMonth = monthStart &&
+        const monthStart = company.planMonthStart
+          ? new Date(company.planMonthStart)
+          : null;
+
+        const isPaidSameMonth =
+          monthStart &&
           monthStart.getMonth() === now.getMonth() &&
           monthStart.getFullYear() === now.getFullYear();
+
         if (!isPaidSameMonth) {
-          await Company.findByIdAndUpdate(companyId, { planJobsPostedThisMonth: 0, planMonthStart: now });
+          await Company.findByIdAndUpdate(companyId, {
+            planJobsPostedThisMonth: 0,
+            planMonthStart: now,
+          });
+
           company.planJobsPostedThisMonth = 0;
         }
 
         const paidPlanLimit = PLAN_LIMITS[companyPlan]?.jobsPerMonth ?? 0;
-        if (paidPlanLimit !== Infinity && company.planJobsPostedThisMonth >= paidPlanLimit) {
+
+        if (
+          paidPlanLimit !== Infinity &&
+          company.planJobsPostedThisMonth >= paidPlanLimit
+        ) {
           return res.status(400).json({
             success: false,
             message: `You have used all ${paidPlanLimit} job posts for this month. Please upgrade your plan.`,
@@ -301,33 +368,33 @@ check("companyId")
       }
 
       if (
-  !Array.isArray(skills) &&
-  (typeof skills !== "string" || !skills.trim())
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Skills are required",
-  });
-}
+        !Array.isArray(skills) &&
+        (typeof skills !== "string" || !skills.trim())
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Skills are required",
+        });
+      }
 
-if (
-  Array.isArray(skills) &&
-  skills.filter(
-    (skill) =>
-      typeof skill === "string" && skill.trim() !== ""
-  ).length === 0
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Skills are required",
-  });
-}
+      if (
+        Array.isArray(skills) &&
+        skills.filter(
+          (skill) =>
+            typeof skill === "string" && skill.trim() !== ""
+        ).length === 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Skills are required",
+        });
+      }
 
       // const splitSkills = (typeof skills === 'string') ? skills.split(",").map(s => s.trim()) : [];
       const splitSkills =
-  typeof skills === "string"
-    ? skills.split(",").map((s) => s.trim())
-    : [];
+        typeof skills === "string"
+          ? skills.split(",").map((s) => s.trim())
+          : [];
       const splitQualifications = (typeof qualifications === 'string') ? qualifications.split("\n").map(q => q.trim()) : [];
       const splitBenefits = (typeof benefits === 'string') ? benefits.split("\n").map(b => b.trim()) : [];
       const splitResponsibilities = (typeof responsibilities === 'string') ? responsibilities.split("\n").map(r => r.trim()) : [];
@@ -336,121 +403,150 @@ if (
       const jobStatus = (!isVerified && jobsPostedSoFar === 0) ? "pending" : "active";
       const jobIsActive = jobStatus === "active";
 
-   const newJob = new Job({
-  jobDetails: {
-    companyName,
-    urgentHiring,
-    title,
-    details,
-    skills: splitSkills,
-    benefits: splitBenefits,
-    qualifications: splitQualifications,
-    responsibilities: splitResponsibilities,
-    salary,
-    salaryType: salaryType || "per year",
-    experience,
-    jobType,
-    workPlaceFlexibility,
-    location,
-    numberOfOpening,
-    respondTime,
-    duration,
-    shift,
-    anyAmount,
-    isActive: jobIsActive,
-    status: jobStatus,
-  },
-  questions: Array.isArray(questions)
-  ? questions.filter(
-      (q) => typeof q === "string" && q.trim()
-    )
-  : [],
-  created_by: userId,
-  company: companyId,
-});
+      const newJob = new Job({
+        jobDetails: {
+          companyName,
+          urgentHiring,
+          title,
+          details,
+          skills: splitSkills,
+          benefits: splitBenefits,
+          qualifications: splitQualifications,
+          responsibilities: splitResponsibilities,
+          salary,
+          salaryType: salaryType || "per year",
+          experience,
+          jobType,
+          workPlaceFlexibility,
+          location,
+          numberOfOpening,
+          respondTime,
+          duration,
+          shift,
+          anyAmount,
+          isActive: jobIsActive,
+          status: jobStatus,
+        },
+        questions: Array.isArray(questions)
+          ? questions.filter(
+            (q) => typeof q === "string" && q.trim()
+          )
+          : [],
+        created_by: userId,
+        company: companyId,
+      });
 
 
-await newJob.save();
-await autoApply(newJob._id);
-
-// console.log("========================================");
-// console.log("🚀 NEW JOB SAVED");
-// console.log("🚀 JOB ID:", newJob._id);
-// console.log("🚀 JOB TITLE:", newJob.jobDetails.title);
-// console.log("🚀 JOB STATUS:", jobStatus);
-// console.log("🚀 JOB ACTIVE:", jobIsActive);
-// console.log("========================================");
-
-// Send email ONLY when job is active
-// if (jobIsActive) {
-//   try {
-//     // console.log("📧 STARTING MATCHED JOB SEEKER EMAIL PROCESS...");
-
-//     await notifyMatchingJobSeekers(newJob);
-
-//     console.log(
-//       "✅ Matched Job Seeker email notification process completed"
-//     );
-//   } catch (error) {
-//     console.error(
-//       "❌ Matched Job Seeker email notification failed:",
-//       error
-//     );
-//   }
-// } else {
-//   console.log(
-//     "⏭️ Email notification skipped because job is pending"
-//   );
-// }
-
-// existing code continues here
+      await newJob.save();
 
 
-// Auto Apply only for active jobs
-// if (jobIsActive) {
+      // console.log("========================================");
+      // console.log("🚀 NEW JOB SAVED");
+      // console.log("🚀 JOB ID:", newJob._id);
+      // console.log("🚀 JOB TITLE:", newJob.jobDetails.title);
+      // console.log("🚀 JOB STATUS:", jobStatus);
+      // console.log("🚀 JOB ACTIVE:", jobIsActive);
+      // console.log("========================================");
 
-// console.log("🔥 JOB SAVED:", newJob._id);
-// console.log("🔥 JOB STATUS:", jobStatus);
-// console.log("🔥 JOB ACTIVE:", jobIsActive);
+      // Send email ONLY when job is active
+      // if (jobIsActive) {
+      //   try {
+      //     // console.log("📧 STARTING MATCHED JOB SEEKER EMAIL PROCESS...");
 
-// Auto Apply only for active jobs
-if (jobIsActive) {
-  // console.log("🔥 ABOUT TO START AUTO APPLY");
-  // console.log("Job ID:", newJob._id);
+      //     await notifyMatchingJobSeekers(newJob);
+
+      //     console.log(
+      //       "✅ Matched Job Seeker email notification process completed"
+      //     );
+      //   } catch (error) {
+      //     console.error(
+      //       "❌ Matched Job Seeker email notification failed:",
+      //       error
+      //     );
+      //   }
+      // } else {
+      //   console.log(
+      //     "⏭️ Email notification skipped because job is pending"
+      //   );
+      // }
+
+      // existing code continues here
 
 
-  try {
-    await autoApply(newJob._id);
-    console.log("✅ AUTO APPLY FUNCTION FINISHED");
-  } catch (error) {
-    console.error("❌ Auto Apply Error:", error);
-  }
-} else {
-  console.log("⏭️ Auto Apply skipped because job is pending");
-}
+      // Auto Apply only for active jobs
+      // if (jobIsActive) {
+
+      // console.log("🔥 JOB SAVED:", newJob._id);
+      // console.log("🔥 JOB STATUS:", jobStatus);
+      // console.log("🔥 JOB ACTIVE:", jobIsActive);
+
+      // Auto Apply only for active jobs
+      if (jobIsActive) {
+        // console.log("🔥 ABOUT TO START AUTO APPLY");
+        // console.log("Job ID:", newJob._id);
+
+
+        try {
+          await autoApply(newJob._id);
+          console.log("✅ AUTO APPLY FUNCTION FINISHED");
+        } catch (error) {
+          console.error("❌ Auto Apply Error:", error);
+        }
+      } else {
+        console.log("⏭️ Auto Apply skipped because job is pending");
+      }
 
 
 
       // Update counters
-      if (companyPlan === "FREE") {
-        const newFreeJobsPosted = (company.freeJobsPosted || 0) + 1;
-        const updateData = { freeJobsPosted: newFreeJobsPosted };
-        if (newFreeJobsPosted >= PLAN_LIMITS.FREE.jobsPerMonth && !company.hasUsedFreePlan) {
-          updateData.hasUsedFreePlan = true;
-          updateData.freePlanExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-        }
-        await Company.findByIdAndUpdate(companyId, updateData);
-      } else {
-        await Company.findByIdAndUpdate(companyId, {
-          planJobsPostedThisMonth: (company.planJobsPostedThisMonth || 0) + 1,
-          ...(company.planMonthStart === null ? { planMonthStart: new Date() } : {}),
-        });
-      }
+      // Update counters only when referral bonus slot is not used
+      if (!usedReferralBonusSlot) {
+        if (hasActiveCustomPlan) {
+          const updateData = {
+            $inc: { planJobsPostedThisMonth: 1 },
+          };
 
+          if (!company.planMonthStart) {
+            updateData.$set = { planMonthStart: new Date() };
+          }
+
+          await Company.findByIdAndUpdate(companyId, updateData);
+
+        } else if (companyPlan === "FREE") {
+          const newFreeJobsPosted = (company.freeJobsPosted || 0) + 1;
+
+          const updateData = {
+            freeJobsPosted: newFreeJobsPosted,
+          };
+
+          if (
+            newFreeJobsPosted >= PLAN_LIMITS.FREE.jobsPerMonth &&
+            !company.hasUsedFreePlan
+          ) {
+            updateData.hasUsedFreePlan = true;
+            updateData.freePlanExpiry = new Date(
+              Date.now() + 30 * 24 * 60 * 60 * 1000
+            );
+          }
+
+          await Company.findByIdAndUpdate(companyId, updateData);
+
+        } else {
+          await Company.findByIdAndUpdate(companyId, {
+            planJobsPostedThisMonth:
+              (company.planJobsPostedThisMonth || 0) + 1,
+            ...(company.planMonthStart === null
+              ? { planMonthStart: new Date() }
+              : {}),
+          });
+        }
+      }
       // Notify recruiter
       try {
-        await notificationService.notifyNewJobPosted({ recruiterId: userId, jobId: newJob._id, 
-          jobTitle: title, companyName,actionUrl: `/recruiter/dashboard/applicants-list?jobId=${newJob._id}` });
+        await notificationService.notifyNewJobPosted({
+          recruiterId: userId, jobId: newJob._id,
+          jobTitle: title, companyName, actionUrl: `/recruiter/dashboard/applicants-list?jobId=${newJob._id}`
+        });
       } catch (e) {
         console.error('❌ Job posting notification error:', e);
       }
@@ -564,8 +660,8 @@ export const adminAddJob = [
         const recruiterIds = company.userId.map((u) => u.user);
         recruiter = recruiterIds.length
           ? await Recruiter.findOne({ _id: { $in: recruiterIds } }).sort({
-              createdAt: 1,
-            })
+            createdAt: 1,
+          })
           : null;
       }
 
@@ -666,7 +762,7 @@ export const getExternalJobsFromFindwork = async (req, res) => {
   try {
     // Fetch jobs data from Findwork API
     const response = await axios.get('https://findwork.dev/api/jobs/?search=remote');
-    
+
     // Return the fetched data in response
     return res.status(200).json({
       success: true,
@@ -943,9 +1039,9 @@ export const getJobByRecruiterId = async (req, res) => {
       : null;
     const companyAdminAccess = !isOwnRecruiter && !isPlatformAdmin && companyAdminEmail
       ? await Company.exists({
-          adminEmail: companyAdminEmail,
-          userId: { $elemMatch: { user: recruiterId } },
-        })
+        adminEmail: companyAdminEmail,
+        userId: { $elemMatch: { user: recruiterId } },
+      })
       : false;
 
     if (!isOwnRecruiter && !isPlatformAdmin && !companyAdminAccess) {
@@ -1100,11 +1196,11 @@ export const getJobByCompanyId = async (req, res) => {
   try {
     const companyId = req.params.id;
     if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid company ID",
-  });
-}
+      return res.status(400).json({
+        success: false,
+        message: "Invalid company ID",
+      });
+    }
     const userId = req.id;
 
     if (!(await isUserAssociated(companyId, userId))) {
@@ -1319,11 +1415,11 @@ export const bookmarkJob = async (req, res) => {
     const { jobId } = req.params;
 
     if (!jobId || !/^[0-9a-fA-F]{24}$/.test(jobId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid job ID",
-  });
-}
+      return res.status(400).json({
+        success: false,
+        message: "Invalid job ID",
+      });
+    }
 
     const userId = req.id; // Assuming req.id is the authenticated user's ID
 
@@ -1336,14 +1432,14 @@ export const bookmarkJob = async (req, res) => {
     // Check if user already bookmarked the job
     // const isBookmarked = job.saveJob.includes(userId);
     const isBookmarked = job.saveJob.some(
-  (id) => id.toString() === userId.toString()
-);
+      (id) => id.toString() === userId.toString()
+    );
 
     // Update saveJob field (add or remove user ID)
     if (isBookmarked) {
-     job.saveJob = job.saveJob.filter(
-  (id) => id.toString() !== userId.toString()
-);
+      job.saveJob = job.saveJob.filter(
+        (id) => id.toString() !== userId.toString()
+      );
     } else {
       job.saveJob.push(userId);
     }
@@ -1351,7 +1447,7 @@ export const bookmarkJob = async (req, res) => {
     await job.save();
 
     res.status(200).json({
-message: !isBookmarked
+      message: !isBookmarked
         ? "Saved successfully"
         : "Removed from the saved job successfully",
       success: true,
@@ -1799,20 +1895,20 @@ export const updateJob = async (req, res) => {
 
     const skillsArray = Array.isArray(skills)
       ? skills.filter(
-          (skill) =>
-            typeof skill === "string" && skill.trim() !== ""
-        )
+        (skill) =>
+          typeof skill === "string" && skill.trim() !== ""
+      )
       : skills
-          .split(",")
-          .map((skill) => skill.trim())
-          .filter(Boolean);
+        .split(",")
+        .map((skill) => skill.trim())
+        .filter(Boolean);
 
     const cleanArray = (arr) =>
       Array.isArray(arr)
         ? arr.filter(
-            (item) =>
-              typeof item === "string" && item.trim() !== ""
-          )
+          (item) =>
+            typeof item === "string" && item.trim() !== ""
+        )
         : [];
 
     const toQualificationArray = (value) => {
@@ -1885,11 +1981,11 @@ export const getJobsStatistics = async (req, res) => {
   try {
     const companyId = req.params.id; // Accessing companyId from the URL params
     if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid company ID",
-  });
-}
+      return res.status(400).json({
+        success: false,
+        message: "Invalid company ID",
+      });
+    }
     const userId = req.id; // Assuming the user ID is stored in req.id after authentication
 
     if (!(await isUserAssociated(companyId, userId))) {
@@ -1959,7 +2055,7 @@ async function findAndNotifyMatchingCandidates(job) {
     const jobSkills = job.jobDetails.skills || [];
     const jobLocation = job.jobDetails.location;
     const MAX_NOTIFICATIONS = 50; // Limit notifications to prevent timeout
-    
+
     // Find users with matching skills, location, or category preferences
     const matchingUsers = await User.find({
       $or: [
@@ -1977,15 +2073,15 @@ async function findAndNotifyMatchingCandidates(job) {
         const notifications = matchingUsers.map((user) => {
           const userSkills = user.profile?.skills || [];
           const userCategories = user.profile?.category || [];
-          
-          const matchingSkills = jobSkills.filter(skill => 
-            userSkills.some(userSkill => 
+
+          const matchingSkills = jobSkills.filter(skill =>
+            userSkills.some(userSkill =>
               userSkill.toLowerCase().includes(skill.toLowerCase())
             ) || userCategories.some(category =>
               category.toLowerCase().includes(skill.toLowerCase())
             )
           );
-          
+
           let matchScore = 30;
           if (matchingSkills.length > 0) {
             matchScore = Math.min(
@@ -1993,14 +2089,14 @@ async function findAndNotifyMatchingCandidates(job) {
               95
             );
           }
-          
-          if (user.address?.city && 
-              user.address.city.toLowerCase().includes(jobLocation.toLowerCase())) {
+
+          if (user.address?.city &&
+            user.address.city.toLowerCase().includes(jobLocation.toLowerCase())) {
             matchScore += 10;
           }
 
-          
-          
+
+
           return {
             recipient: user._id,
             recipientModel: 'User',
@@ -2014,7 +2110,7 @@ async function findAndNotifyMatchingCandidates(job) {
             metadata: { jobTitle: job.jobDetails.title, companyName: job.jobDetails.companyName, matchScore: Math.min(matchScore, 95), location: job.jobDetails.location, salary: job.jobDetails.salary }
           };
         });
-        
+
         // Bulk insert notifications
         await Notification.insertMany(notifications);
         console.log(`✅ Notified ${notifications.length} candidates`);
@@ -2372,7 +2468,7 @@ export const searchJobs = async (req, res) => {
     );
 
     const skip = (currentPage - 1) * currentLimit;
-    
+
     const [jobs, total] = await Promise.all([
       Job.find(filter)
         .sort({ createdAt: -1 })
@@ -2385,18 +2481,20 @@ export const searchJobs = async (req, res) => {
       Job.countDocuments(filter),
     ]);
 
-    const results = jobs.map(job => ({ ...job, 
+    const results = jobs.map(job => ({
+      ...job,
       matchScore: safeQuery
-  ? computeMatchScore(query, job)
-  : null }));
+        ? computeMatchScore(query, job)
+        : null
+    }));
     if (query) results.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
 
     return res.status(200).json({
-      success: true, total, 
+      success: true, total,
       // page: parseInt(page),
       // totalPages: Math.ceil(total / parseInt(limit)),
       page: currentPage,
-totalPages: Math.ceil(total / currentLimit),
+      totalPages: Math.ceil(total / currentLimit),
       count: results.length, query: query || null, jobs: results,
     });
   } catch (error) {
@@ -2410,11 +2508,11 @@ export const testAutoApply = async (req, res) => {
     const { jobId } = req.params;
 
     if (!jobId || !/^[0-9a-fA-F]{24}$/.test(jobId)) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid job ID",
-  });
-}
+      return res.status(400).json({
+        success: false,
+        message: "Invalid job ID",
+      });
+    }
 
     console.log("🧪 Testing Auto Apply for Job:", jobId);
 

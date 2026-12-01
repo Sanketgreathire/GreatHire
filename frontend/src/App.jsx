@@ -139,11 +139,25 @@ function DashboardRouter() {
   }
   return <RecruiterHome />;
 }
+const CustomPlanRequest = lazy(
+  () => import("./pages/recruiter/CustomPlanRequest")
+
+);
+
+const MyCustomPlanRequests = lazy(
+  () => import("./pages/recruiter/MyCustomPlanRequests")
+);
+
+const CustomPlanRequestDetails = lazy(
+  () => import("./pages/recruiter/CustomPlanRequestDetails")
+);
 
 // ── Admin / DigitalMarketer ──
 const AdminLogin = lazy(() => import("./components/auth/admin/AdminLogin"));
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const DigitalMarketerLogin = lazy(() => import("./components/auth/digitalmarketer/DigitalMarketerLogin"));
+
+ 
 
 // ── Campus ──
 const CampusPlacementDashboard = lazy(() => import('@/components/Campus/campusDashboard'));
@@ -284,6 +298,28 @@ const appRouter = createBrowserRouter([
       { path: "candidate-plans", element: <Suspense fallback={<PageLoader />}><RequireCompany><CandidatePlans /></RequireCompany></Suspense> },
       { path: "your-plans", element: <Suspense fallback={<PageLoader />}><RequireCompany><CurrentPlans /></RequireCompany></Suspense> },
       { path: "upgrade-plans", element: <Suspense fallback={<PageLoader />}><RequireCompany><RecruiterPlans /></RequireCompany></Suspense> },
+      { path: "custom-plan-request", element: <Suspense fallback={<PageLoader />}><RequireCompany><CustomPlanRequest /></RequireCompany></Suspense> },
+      {
+  path: "custom-plan-requests",
+  element: (
+    <Suspense fallback={<PageLoader />}>
+      <RequireCompany>
+        <MyCustomPlanRequests />
+      </RequireCompany>
+    </Suspense>
+  ),
+},
+
+{
+  path: "custom-plan-requests/:requestId",
+  element: (
+    <Suspense fallback={<PageLoader />}>
+      <RequireCompany>
+        <CustomPlanRequestDetails />
+      </RequireCompany>
+    </Suspense>
+  ),
+},
       { path: "delete-account", element: <Suspense fallback={<PageLoader />}><RequireCompany><DeleteAccount /></RequireCompany></Suspense> },
       { path: "invite-and-earn", element: <Suspense fallback={<PageLoader />}><RequireCompany><InviteAndEarn /></RequireCompany></Suspense> },
       { path: "recruiter-list", element: <Suspense fallback={<PageLoader />}><RequireCompany><RecruiterList /></RequireCompany></Suspense> },

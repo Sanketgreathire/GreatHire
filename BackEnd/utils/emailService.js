@@ -337,3 +337,102 @@ export const sendJobMatchEmail = async (
     };
   }
 };
+
+
+
+export const sendCustomPlanNegotiationEmail = async ({
+  to,
+  subject,
+  heading,
+  message,
+  requestId,
+  amount,
+}) => {
+  try {
+    if (!to || !subject || !heading || !message) {
+      throw new Error("Required email details are missing.");
+    }
+
+    // Escape HTML to prevent unsafe content inside emails.
+    const escapeHtml = (value) =>
+      String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+    const safeHeading = escapeHtml(heading);
+    const safeMessage = escapeHtml(message).replace(/\n/g, "<br/>");
+    const safeRequestId = requestId ? escapeHtml(requestId) : "";
+
+    const hasAmount =
+      amount !== undefined &&
+      amount !== null &&
+      Number.isFinite(Number(amount));
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #f9f9f9;">
+        <div style="background: #ffffff; padding: 30px; border-radius: 10px;">
+          <h2 style="color: #1D4ED8; text-align: center;">
+            Great<span style="color: #333;">Hire</span>
+          </h2>
+
+          <h3 style="color: #333;">${safeHeading}</h3>
+
+          <p style="color: #555; line-height: 1.8;">
+            ${safeMessage}
+          </p>
+
+          ${
+            hasAmount
+              ? `
+                <div style="background: #f0f7ff; padding: 15px; margin: 20px 0;">
+                  <strong>Offered Amount:</strong>
+                  ₹${Number(amount).toLocaleString("en-IN")}
+                </div>
+              `
+              : ""
+          }
+
+          ${
+            safeRequestId
+              ? `
+                <p style="color: #777; font-size: 13px;">
+                  Request Reference: ${safeRequestId}
+                </p>
+              `
+              : ""
+          }
+
+          <p style="color: #555; margin-top: 25px;">
+            Best regards,<br/>
+            <strong>The GreatHire Team</strong>
+          </p>
+
+          <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;"/>
+
+          <p style="color: #999; font-size: 12px; text-align: center;">
+            This is an automated message from GreatHire.
+          </p>
+        </div>
+      </div>
+    `;
+
+    await transporter.sendMail({
+      from: `"GreatHire Support" <${process.env.EMAIL_USER}>`,
+      to,
+      subject,
+      html,
+    });
+
+    console.log(`Custom plan negotiation email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(
+      "Custom plan negotiation email error:",
+      error.message
+    );
+    return false;
+  }
+};

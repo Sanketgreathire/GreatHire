@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { CustomPlanSubscription } from "./customPlanSubscription.model.js";
+
 const candidateSubscriptionSchema = new mongoose.Schema(
   {
     type: {
@@ -77,21 +79,34 @@ const candidateSubscriptionSchema = new mongoose.Schema(
 // Helper method to update status
 candidateSubscriptionSchema.methods.checkValidity = async function () {
   const now = new Date();
-  if (this.expiryDate < now) {
-    // Expire the subscription
+
+  if (this.expiryDate < now && this.status !== "Expired") {
     this.status = "Expired";
     await this.save();
 
-    // Update the company's maxPostJobs to 0
     const company = await mongoose.model("Company").findById(this.company);
+
     if (company) {
-      company.creditedForCandidates = 0;
-      await company.save();
+      const activeCustomPlan = await CustomPlanSubscription.findOne({
+        company: company._id,
+        status: "Active",
+        expiryDate: { $gt: now },
+      });
+
+      if (activeCustomPlan) {
+        console.log(
+          `Active Custom Plan found for ${company.companyName}. Skipping candidate credit reset.`
+        );
+      } else {
+        company.creditedForCandidates = 0;
+        await company.save();
+      }
     }
 
-    return true; // ✅ Return true if expired
+    return true;
   }
-  return false; // ✅ Return false if still active
+
+  return false;
 };
 
 export const CandidateSubscription = mongoose.model(

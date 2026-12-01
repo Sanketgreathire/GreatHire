@@ -3,12 +3,12 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   Home, X, PenSquare, Briefcase, PlusSquare,
   Building2, GraduationCap, TrendingUp, Trash2, UserPlus,
-    Users, Gift,   FileText, Bot, MessageCircle, Calendar
+  Users, Gift, FileText, Bot, MessageCircle, Calendar
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import { Helmet } from "react-helmet-async";
 
-/* eslint-disable react/prop-types */ 
+/* eslint-disable react/prop-types */
 
 const DashboardNavigations = ({ isOpen, onOpenChange }) => {
   const location = useLocation();
@@ -75,7 +75,7 @@ const DashboardNavigations = ({ isOpen, onOpenChange }) => {
         />
       </Helmet>
 
-      
+
 
 
       {/* Mobile backdrop overlay — only when sidebar open on mobile */}
@@ -383,6 +383,21 @@ const DashboardNavigations = ({ isOpen, onOpenChange }) => {
                   </>
                 )}
               </NavLink>
+
+              {hasCompany && user?.emailId?.email === company?.adminEmail && (
+                <NavLink
+                  to="/recruiter/dashboard/custom-plan-requests"
+                  className={navLinkClass}
+                  onClick={() => setSidebarOpen(false)}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <FileText size={25} className={iconClass(isActive)} />
+                      <span>Custom Pricing</span>
+                    </>
+                  )}
+                </NavLink>
+              )}
 
               {hasCompany && user?.emailId?.email === company?.adminEmail && (
                 <NavLink
