@@ -573,6 +573,146 @@ export const getApplicationHistory = async (req, res) => {
   }
 };
 
+const DEFAULT_PIPELINE_STAGES = [
+  { key: "Application", label: "Applied", color: "#eab308", order: 0 },
+  { key: "Screening", label: "Screening", color: "#3b82f6", order: 1 },
+  { key: "Shortlisted", label: "Shortlisted", color: "#10b981", order: 2 },
+  { key: "Interview", label: "Interview", color: "#8b5cf6", order: 3 },
+  { key: "Selected", label: "Offer", color: "#06b6d4", order: 4 },
+  { key: "Joined", label: "Hired", color: "#22c55e", order: 5 },
+  { key: "Rejected", label: "Rejected", color: "#ef4444", order: 6 },
+];
+
+export const movePipelineStage = async (req, res) => {
+  try {
+    const applicationId = req.params.id;
+    const { stage } = req.body;
+
+    if (!stage || typeof stage !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Target stage is required",
+      });
+    }
+
+    const existing = await Application.findById(applicationId).populate("job");
+    if (!existing || !existing.job) {
+      return res.status(404).json({
+        success: false,
+        message: "Application not found",
+      });
+    }
+
+    if (existing.job.created_by?.toString() !== req.id?.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to update this application",
+      });
+    }
+
+    const jobStages =
+      Array.isArray(existing.job.pipelineStages) && existing.job.pipelineStages.length > 0
+        ? existing.job.pipelineStages.map((s) => s.key)
+        : DEFAULT_PIPELINE_STAGES.map((s) => s.key);
+
+    const allowedStages = Array.from(new Set([...jobStages, "Application", "Screening", "Shortlisted", "Interview", "Selected", "Joined", "Rejected", "Closed"]));
+
+    const { application, historyEntry } = await transitionStage(
+      applicationId,
+      stage.trim(),
+      req.id,
+      allowedStages
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Candidate stage updated",
+      application,
+      historyEntry,
+    });
+  } catch (error) {
+    console.error("Error moving pipeline stage:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to update candidate stage",
+    });
+  }
+};
+
+export const getJobPipeline = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const job = await Job.findById(jobId).select("pipelineStages created_by");
+    if (!job) {
+      return res.status(404).json({ success: false, message: "Job not found" });
+    }
+
+    const stages =
+      Array.isArray(job.pipelineStages) && job.pipelineStages.length > 0
+        ? [...job.pipelineStages].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        : DEFAULT_PIPELINE_STAGES;
+
+    return res.status(200).json({ success: true, stages });
+  } catch (error) {
+    console.error("Error fetching job pipeline:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch job pipeline" });
+  }
+};
+
+export const updateJobPipeline = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const { stages } = req.body;
+
+    if (!Array.isArray(stages) || stages.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "stages must be a non-empty array",
+      });
+    }
+
+    const job = await Job.findById(jobId);
+    if (!job) {
+      return res.status(404).json({ success: false, message: "Job not found" });
+    }
+
+    if (job.created_by?.toString() !== req.id?.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to configure this job's pipeline",
+      });
+    }
+
+    const sanitized = stages
+      .filter((s) => s && typeof s.label === "string" && s.label.trim())
+      .map((s, idx) => ({
+        key: (s.key && String(s.key).trim()) || s.label.trim(),
+        label: s.label.trim(),
+        color: s.color || "#6366f1",
+        order: idx,
+      }));
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one valid stage is required",
+      });
+    }
+
+    job.pipelineStages = sanitized;
+    await job.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Pipeline stages updated",
+      stages: job.pipelineStages,
+    });
+  } catch (error) {
+    console.error("Error updating job pipeline:", error);
+    return res.status(500).json({ success: false, message: "Failed to update job pipeline" });
+  }
+};
+
 // Manual trigger for auto-rejecting old applications (Admin/Testing only)
 export const triggerAutoReject = async (req, res) => {
   try {

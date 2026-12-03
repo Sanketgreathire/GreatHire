@@ -14,6 +14,10 @@ import {
   scoreApplicant,
   transitionApplication,
   downloadResume,
+  getApplicationHistory,
+  movePipelineStage,
+  getJobPipeline,
+  updateJobPipeline,
 } from "../controllers/application.controller.js";
 
 import isAuthenticated from "../middlewares/isAuthenticated.js";
@@ -53,6 +57,12 @@ router.route("/:id/override-score").post(
   isAuthenticated,
   transitionApplication
 );
+
+// ATS Kanban Pipeline & Stage History
+router.route("/:id/stage").post(isAuthenticated, movePipelineStage);
+router.route("/:id/history").get(isAuthenticated, getApplicationHistory);
+router.route("/job/:jobId/pipeline").get(isAuthenticated, getJobPipeline);
+router.route("/job/:jobId/pipeline").put(isAuthenticated, updateJobPipeline);
 
 
 

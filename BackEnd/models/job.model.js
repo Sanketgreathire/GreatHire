@@ -133,6 +133,25 @@ const jobSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    pipelineStages: {
+      type: [
+        {
+          key: { type: String, required: true },
+          label: { type: String, required: true },
+          color: { type: String, default: "#6366f1" },
+          order: { type: Number, default: 0 },
+        },
+      ],
+      default: [
+        { key: "Application", label: "Applied", color: "#eab308", order: 0 },
+        { key: "Screening", label: "Screening", color: "#3b82f6", order: 1 },
+        { key: "Shortlisted", label: "Shortlisted", color: "#10b981", order: 2 },
+        { key: "Interview", label: "Interview", color: "#8b5cf6", order: 3 },
+        { key: "Selected", label: "Offer", color: "#06b6d4", order: 4 },
+        { key: "Joined", label: "Hired", color: "#22c55e", order: 5 },
+        { key: "Rejected", label: "Rejected", color: "#ef4444", order: 6 },
+      ],
+    },
   },
   { timestamps: true }
 );

@@ -30,6 +30,8 @@ import { startPendingJobMatchEmailProcessor, stopPendingJobMatchEmailProcessor }
 
 // ================= ROUTES =================
 import applicationRoute from "./routes/application.route.js";
+import savedSearchRoute from "./routes/savedSearch.route.js";
+import outreachHubRoute from "./routes/outreachHub.route.js";
 import companyRoute from "./routes/company.route.js";
 import jobRoute from "./routes/job.route.js";
 import googleSheetsJobRoute from "./routes/googleSheetsJob.route.js";
@@ -222,6 +224,8 @@ app.use("/api/v1/job", jobRoute);
 app.use("/api/v1/google-sheets-jobs", googleSheetsJobRoute);
  
 app.use("/api/v1/application", applicationRoute);
+app.use("/api/v1/saved-searches", savedSearchRoute);
+app.use("/api/v1/outreach-hub", outreachHubRoute);
 app.use("/api/v1/order", orderRoute);
 app.use("/api/v1/revenue", revenueRoute);
 app.use("/api/v1/contact", contactMessageRoute);

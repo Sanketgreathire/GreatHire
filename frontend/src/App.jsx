@@ -106,6 +106,7 @@ const RecruiterDashboard = lazy(() => import("./pages/recruiter/RecruiterDashboa
 const RecruiterHome = lazy(() => import("./pages/recruiter/RecruiterHome"));
 const PostJob = lazy(() => import("./pages/recruiter/postJob/PostJob"));
 const RecruiterProfile = lazy(() => import("./pages/recruiter/RecruiterProfile"));
+const OutreachHub = lazy(() => import("./pages/recruiter/OutreachHub"));
 const AddRecruiter = lazy(() => import("./pages/recruiter/AddRecruiter"));
 const CompanyDetails = lazy(() => import("./pages/recruiter/CompanyDetails"));
 const CreateCompany = lazy(() => import("./pages/recruiter/CreateCompany"));
@@ -332,6 +333,7 @@ const appRouter = createBrowserRouter([
     ],
   },
   { path: "/recruiter/profile", element: <ProtectedRecruiterRoute><RecruiterProfile /></ProtectedRecruiterRoute> },
+  { path: "/recruiter/outreach-hub", element: <ProtectedRecruiterRoute><Suspense fallback={<PageLoader />}><OutreachHub /></Suspense></ProtectedRecruiterRoute> },
   { path: "/recruiter/add-user", element: <ProtectedRecruiterRoute><AddRecruiter /></ProtectedRecruiterRoute> },
   { path: "/digitalmarketer/login", element: <DigitalMarketerLogin /> },
   { path: "/admin/login", element: <AdminLogin /> },

@@ -683,6 +683,29 @@ const Navbar = ({ leadingContent, onMenuToggle }) => {
                           {isRecruiter ? "Recruiter" : "User"} Profile
                         </Link>
 
+                        {isRecruiter && (
+                          <Link
+                            to="/recruiter/outreach-hub"
+                            className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors text-gray-800 dark:text-gray-200"
+                            onClick={() => setIsProfileMenuOpen(false)}
+                          >
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                              />
+                            </svg>
+                            Outreach Hub
+                          </Link>
+                        )}
+
 
 
                         {!isRecruiter && (
@@ -980,6 +1003,31 @@ const Navbar = ({ leadingContent, onMenuToggle }) => {
                         View Profile
                       </span>
                     </Link>
+
+                    {isRecruiter && (
+                      <Link
+                        to="/recruiter/outreach-hub"
+                        className="flex items-center gap-3 px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <svg
+                          className="w-5 h-5 text-gray-600 dark:text-gray-300"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                          />
+                        </svg>
+                        <span className="text-gray-700 dark:text-gray-200">
+                          Outreach Hub
+                        </span>
+                      </Link>
+                    )}
 
                     <button
                       onClick={handleLogout}

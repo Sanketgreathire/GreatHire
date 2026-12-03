@@ -8,10 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FiSearch, FiEye } from "react-icons/fi";
+import { FiSearch, FiEye, FiColumns, FiList } from "react-icons/fi";
 import { APPLICATION_API_END_POINT } from "@/utils/ApiEndPoint";
 import axios from "axios";
 import ApplicantDetails from "./ApplicantDetails";
+import KanbanPipelineBoard from "./KanbanPipelineBoard";
 import Navbar from "@/components/admin/Navbar";
 import { useSelector } from "react-redux";
 import { IoIosArrowRoundBack } from "react-icons/io";
@@ -51,6 +52,7 @@ const AppliedCandidatesList = () => {
   const [applicant, setApplicant] = useState(null); // Selected applicant details
   const [applicantId, setApplicantId] = useState(null); // Selected applicant ID
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [viewMode, setViewMode] = useState("table");
   const navigate = useNavigate();
 
   // Pagination states
@@ -202,22 +204,64 @@ const AppliedCandidatesList = () => {
                 />
               </div>
 
-              <select
-                className="p-2 border border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-md w-full md:w-auto"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-              >
-                {FILTER_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                <select
+                  className="p-2 border border-gray-300 dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-md w-full md:w-auto"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  {FILTER_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="inline-flex rounded-md border border-gray-300 dark:border-gray-700 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("table")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition ${
+                      viewMode === "table"
+                        ? "bg-blue-600 text-white"
+                        : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    }`}
+                  >
+                    <FiList className="w-4 h-4" />
+                    Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("kanban")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition ${
+                      viewMode === "kanban"
+                        ? "bg-blue-600 text-white"
+                        : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    }`}
+                  >
+                    <FiColumns className="w-4 h-4" />
+                    Kanban
+                  </button>
+                </div>
+              </div>
             </div>
 
+            {viewMode === "kanban" ? (
+              <KanbanPipelineBoard
+                jobId={jobId}
+                applicants={filteredApplicants}
+                setApplicants={setApplicants}
+                onViewApplicant={(app) => {
+                  setApplicant(app);
+                  setApplicantId(app._id);
+                  setApplicantDetailsModal(true);
+                }}
+              />
+            ) : (
+              <>
             <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
               <Table className="w-full border-collapse bg-white dark:bg-gray-800 min-w-[800px]">
                 <TableHeader className="bg-gray-100 dark:bg-gray-700">
@@ -375,6 +419,8 @@ const AppliedCandidatesList = () => {
                   Next
                 </button>
               </div>
+            )}
+              </>
             )}
           </>
         ) : (

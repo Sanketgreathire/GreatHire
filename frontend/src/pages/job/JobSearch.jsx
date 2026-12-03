@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import { IoIosSearch } from "react-icons/io";
 import { useJobDetails } from "@/context/JobDetailsContext";
+import SavedSearchControls from "./SavedSearchControls";
 
 const JobSearch = ({ searchInfo, onSearchUpdate }) => {
   const { filterJobs, resetFilter } = useJobDetails();
@@ -51,6 +52,12 @@ const JobSearch = ({ searchInfo, onSearchUpdate }) => {
             Find Jobs
           </button>
         </div>
+
+        {/* Saved Searches & Job Alerts */}
+        <SavedSearchControls
+          keyword={searchInfo.titleKeyword}
+          onApplySearch={(kw) => handleTitleChange(kw)}
+        />
       </div>
   );
 };

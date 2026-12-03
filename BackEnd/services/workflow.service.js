@@ -67,7 +67,7 @@ export const isValidTransition = (currentStage, newStage) => {
  *
  * Throws an Error with a `.statusCode` set (400/404) on invalid input.
  */
-export const transitionStage = async (applicationId, newStage, actorId) => {
+export const transitionStage = async (applicationId, newStage, actorId, allowedStages = null) => {
   if (!applicationId) {
     const err = new Error("applicationId is required.");
     err.statusCode = 400;
@@ -78,9 +78,12 @@ export const transitionStage = async (applicationId, newStage, actorId) => {
     err.statusCode = 400;
     throw err;
   }
-  if (!newStage || !ALL_STAGES.includes(newStage)) {
+  const validStages = Array.isArray(allowedStages) && allowedStages.length > 0
+    ? allowedStages
+    : ALL_STAGES;
+  if (!newStage || !validStages.includes(newStage)) {
     const err = new Error(
-      `Invalid stage "${newStage}". Valid stages: ${ALL_STAGES.join(", ")}`
+      `Invalid stage "${newStage}". Valid stages: ${validStages.join(", ")}`
     );
     err.statusCode = 400;
     throw err;
@@ -95,7 +98,7 @@ export const transitionStage = async (applicationId, newStage, actorId) => {
 
   const currentStage = application.recruitmentStatus || "Application";
 
-  if (!isValidTransition(currentStage, newStage)) {
+  if (!allowedStages && !isValidTransition(currentStage, newStage)) {
     const err = new Error(
       `Invalid transition: cannot move from "${currentStage}" to "${newStage}".`
     );
