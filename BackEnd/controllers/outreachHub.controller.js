@@ -5,8 +5,34 @@ import Notification from "../models/notification.model.js";
 import { User } from "../models/user.model.js";
 import { Conversation } from "../models/conversation.model.js";
 import { Message } from "../models/message.model.js";
+import { Company } from "../models/company.model.js";
+import { Application } from "../models/application.model.js";
+import { Job } from "../models/job.model.js";
 import { getIO } from "../utils/socket.js";
 import { sendWhatsAppTemplate } from "../utils/whatsapp.js";
+
+const isValidObjectId = (value) => /^[0-9a-f]{24}$/i.test(String(value || ""));
+
+const isCandidateAuthorizedForCompany = async (candidateId, company) => {
+  const isUnlocked = (company.unlockedCandidateIds || []).some(
+    (id) => id.toString() === candidateId
+  );
+  if (isUnlocked) {
+    return true;
+  }
+
+  const companyJobIds = await Job.find({ company: company._id }).distinct("_id");
+  if (companyJobIds.length === 0) {
+    return false;
+  }
+
+  return Boolean(
+    await Application.exists({
+      applicant: candidateId,
+      job: { $in: companyJobIds },
+    })
+  );
+};
 
 const PREDEFINED_TEMPLATES = [
   {
@@ -92,10 +118,6 @@ export const sendUnifiedMessage = async (req, res) => {
       companyId,
       applicationId,
       jobId,
-      candidateName,
-      candidateEmail,
-      candidatePhone,
-      jobTitle,
       channels = ["in_app"],
       subject,
       message,
@@ -109,6 +131,17 @@ export const sendUnifiedMessage = async (req, res) => {
         message: "candidateId and message are required",
       });
     }
+    if (
+      !isValidObjectId(candidateId) ||
+      (companyId && !isValidObjectId(companyId)) ||
+      (applicationId && !isValidObjectId(applicationId)) ||
+      (jobId && !isValidObjectId(jobId))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid candidate, company, application, or job ID",
+      });
+    }
 
     if (!Array.isArray(channels) || channels.length === 0) {
       return res.status(400).json({
@@ -117,13 +150,93 @@ export const sendUnifiedMessage = async (req, res) => {
       });
     }
 
-    const candidateUser = await User.findById(candidateId)
+    const recruiterCompanies = await Company.find({ "userId.user": recruiterId })
+      .select("_id unlockedCandidateIds")
+      .lean();
+    const company = companyId
+      ? recruiterCompanies.find((item) => item._id.toString() === companyId)
+      : recruiterCompanies.length === 1
+        ? recruiterCompanies[0]
+        : null;
+
+    if (!company) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to the selected company",
+      });
+    }
+
+    const candidateUser = await User.findOne({ _id: candidateId, role: "student" })
       .select("fullname emailId phoneNumber whatsappOptIn")
       .lean();
+    if (!candidateUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Candidate not found",
+      });
+    }
 
-    const resolvedEmail = candidateEmail || candidateUser?.emailId?.email || "";
-    const resolvedPhone = candidatePhone || candidateUser?.phoneNumber?.number || "";
-    const resolvedName = candidateName || candidateUser?.fullname || "Candidate";
+    let authorizedApplication = null;
+    let authorizedJob = null;
+    if (jobId) {
+      authorizedJob = await Job.findOne({
+        _id: jobId,
+        company: company._id,
+      })
+        .select("jobDetails.title")
+        .lean();
+      if (!authorizedJob) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to the selected job",
+        });
+      }
+    }
+
+    if (applicationId) {
+      authorizedApplication = await Application.findOne({
+        _id: applicationId,
+        applicant: candidateId,
+      })
+        .select("job")
+        .lean();
+      if (!authorizedApplication) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to the selected application",
+        });
+      }
+
+      const applicationJob = await Job.findOne({
+        _id: authorizedApplication.job,
+        company: company._id,
+      })
+        .select("jobDetails.title")
+        .lean();
+      if (!applicationJob || (jobId && authorizedApplication.job.toString() !== jobId)) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to the selected application",
+        });
+      }
+
+      authorizedJob = authorizedJob || applicationJob;
+    }
+
+    const candidateIsAuthorized =
+      Boolean(authorizedApplication) ||
+      (await isCandidateAuthorizedForCompany(candidateId, company));
+    if (!candidateIsAuthorized) {
+      return res.status(403).json({
+        success: false,
+        message: "Unlock this candidate or confirm they applied to one of your jobs",
+      });
+    }
+
+    const resolvedEmail = candidateUser.emailId?.email || "";
+    const resolvedPhone = candidateUser.phoneNumber?.number || "";
+    const resolvedName = candidateUser.fullname || "Candidate";
+    const resolvedJobTitle = authorizedJob?.jobDetails?.title || "Open Role";
 
     const channelResults = [];
 
@@ -229,7 +342,7 @@ export const sendUnifiedMessage = async (req, res) => {
         const waRes = await sendWhatsAppTemplate({
           phone: resolvedPhone,
           templateName: process.env.WHATSAPP_OUTREACH_TEMPLATE || "job_status_update",
-          params: [resolvedName, jobTitle || "Open Role", message.trim().slice(0, 200)],
+          params: [resolvedName, resolvedJobTitle, message.trim().slice(0, 200)],
         });
         channelResults.push({
           channel: "whatsapp",
@@ -243,14 +356,14 @@ export const sendUnifiedMessage = async (req, res) => {
 
     const log = await OutreachLog.create({
       recruiter: recruiterId,
-      company: companyId || null,
+      company: company._id,
       candidate: candidateId,
       application: applicationId || null,
       job: jobId || null,
       candidateName: resolvedName,
       candidateEmail: resolvedEmail,
       candidatePhone: resolvedPhone,
-      jobTitle: jobTitle || "",
+      jobTitle: resolvedJobTitle,
       subject: subject?.trim() || "",
       message: message.trim(),
       templateName: templateName || "Custom",
@@ -276,7 +389,33 @@ export const sendUnifiedMessage = async (req, res) => {
 export const getCandidatesList = async (req, res) => {
   try {
     const search = (req.query.search || "").trim();
-    const query = { role: "student" };
+    const companies = await Company.find({ "userId.user": req.id })
+      .select("_id unlockedCandidateIds")
+      .lean();
+    const companyIds = companies.map((company) => company._id);
+    const companyJobIds = companyIds.length
+      ? await Job.find({ company: { $in: companyIds } }).distinct("_id")
+      : [];
+    const applicants = companyJobIds.length
+      ? await Application.find({ job: { $in: companyJobIds } }).distinct("applicant")
+      : [];
+    const authorizedCandidateIds = [
+      ...new Set([
+        ...companies.flatMap((company) =>
+          (company.unlockedCandidateIds || []).map((id) => id.toString())
+        ),
+        ...applicants.map((id) => id.toString()),
+      ]),
+    ];
+
+    if (authorizedCandidateIds.length === 0) {
+      return res.status(200).json({ success: true, candidates: [] });
+    }
+
+    const query = {
+      role: "student",
+      _id: { $in: authorizedCandidateIds },
+    };
 
     if (search) {
       const regex = new RegExp(search, "i");

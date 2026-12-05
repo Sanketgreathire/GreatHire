@@ -7,6 +7,7 @@ import { User } from "../models/user.model.js";
 import { calculateMatchScore } from "../services/resumeMatch.service.js";
 import { Job } from "../models/job.model.js";
 import { Application } from "../models/application.model.js";
+import StageHistory from "../models/stageHistory.model.js";
 import Notification from "../models/notification.model.js";
 import getDataUri from "../utils/dataUri.js";
 import cloudinary from "../utils/cloudinary.js";
@@ -542,12 +543,26 @@ export const getApplicationHistory = async (req, res) => {
       });
     }
 
-    const application = await Application.findById(applicationId);
+    const application = await Application.findById(applicationId)
+      .select("applicant job")
+      .populate("job", "created_by");
 
     if (!application) {
       return res.status(404).json({
         success: false,
         message: "Application not found",
+      });
+    }
+
+    const isAdmin =
+      req.user?.role === "admin" || req.user?.role === "Owner";
+    const isApplicant = application.applicant?.toString() === req.id?.toString();
+    const isJobOwner =
+      application.job?.created_by?.toString() === req.id?.toString();
+    if (!isAdmin && !isApplicant && !isJobOwner) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view this application history",
       });
     }
 
