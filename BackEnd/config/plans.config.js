@@ -19,7 +19,7 @@ export const RECRUITER_JOB_PLANS = {
   "enterprise-monthly": {
     id: "enterprise-monthly",
     title: "Enterprise — Monthly",
-    price: 1,
+    price: 2999,
     planType: "ENTERPRISE",
     durationMonths: 1,
     creditsForJobs: 999999,
