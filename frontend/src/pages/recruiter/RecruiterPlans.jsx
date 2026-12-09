@@ -169,7 +169,7 @@ export const subscriptionPlans = [
   {
     id: "enterprise-monthly",
     title: "Enterprise — Monthly",
-    price: 2999,
+    price: 1,
     billing: "month",
     durationMonths: 1,
     aiSourcingCredits: 250,

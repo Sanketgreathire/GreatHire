@@ -363,7 +363,7 @@ const RecruiterPlansHome = () => {
     {
       id: "enterprise-1y",
       title: "Enterprise — 1 Year",
-      price: 26999,
+      price: 1,
       billing: "Yearly",
       jobs: "Unlimited",
       features: [

@@ -77,6 +77,7 @@ const candidateSubscriptionSchema = new mongoose.Schema(
 );
 
 // Helper method to update status
+// Helper method to update status
 candidateSubscriptionSchema.methods.checkValidity = async function () {
   const now = new Date();
 
