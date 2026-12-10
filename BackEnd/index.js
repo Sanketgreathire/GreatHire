@@ -279,10 +279,23 @@ app.use("/api/v1/blogs", blogRoute);
 
 app.use("/resumes", express.static(path.join(__dirname, "public/resumes")));
 
+// Serve uploaded invoice PDFs
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"))
+);
+
+
+
 app.use("/api/v1/custom-plan-requests", customPlanRequestRoute);
 app.use("/api/v1/admin/invoice-settings", invoiceSettingsRoute);
 
 // ================= FRONTEND =================
+// Serve uploaded invoice PDFs
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"))
+);
 app.use(
   "/assets",
   expressStaticGzip(path.join(__dirname, "../frontend/dist/assets"), {

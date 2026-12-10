@@ -305,7 +305,7 @@ export const getMyCustomPlanRequestById = async (req, res) => {
 export const getAllCustomPlanRequests = async (req, res) => {
   try {
     // Check admin authentication
-    if (!req.user || req.user.role !== "admin") {
+    if ( !req.user || req.user.role !== "admin" && req.user.role !== "Owner") {
       return res.status(403).json({
         success: false,
         message: "Only admins can view all custom plan requests.",
@@ -348,7 +348,7 @@ export const getAdminCustomPlanRequestById = async (req, res) => {
     const { requestId } = req.params;
 
     // Check admin authentication
-    if (!req.user || req.user.role !== "admin") {
+    if ( !req.user || req.user.role !== "admin" && req.user.role !== "Owner") {
       return res.status(403).json({
         success: false,
         message: "Only admins can view custom plan request details.",
@@ -404,7 +404,10 @@ export const getAdminCustomPlanRequestById = async (req, res) => {
 
 export const sendCustomPlanOffer = async (req, res) => {
   try {
-    if (req.user?.role !== "admin") {
+   if (
+  !req.user ||
+  (req.user.role !== "admin" && req.user.role !== "Owner")
+) {
       return res.status(403).json({
         success: false,
         message: "Only admin can send a price offer.",
@@ -722,7 +725,10 @@ const getLatestOffer = (request) => {
 
 export const generateAdminCustomPlanInvoice = async (req, res) => {
   try {
-    if (req.user?.role !== "admin") {
+   if (
+  !req.user ||
+  (req.user.role !== "admin" && req.user.role !== "Owner")
+) {
       return res.status(403).json({
         success: false,
         message: "Admin access required.",
@@ -768,7 +774,7 @@ export const downloadCustomPlanInvoice = async (req, res) => {
     const { requestId } = req.params;
     const userRole = req.user?.role;
 
-    if (!["admin", "recruiter"].includes(userRole)) {
+    if (!["admin", "Owner", "recruiter"].includes(userRole)) {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to download this invoice.",
